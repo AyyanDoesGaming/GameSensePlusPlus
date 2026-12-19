@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Grubhub for GameSense",
+  "description": "Click on a Grubhub tracking page to share only the delivery stage and ETA with your local keyboard display. Click again to stop.",
+  "version": "1.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApsrCU5nZYdOxTw53tSAWBBAM6+j3J7nRjCnkdkXTJkCeDiAK3kuAlnin6A5LAsn5yjBgsrvabfI+PAQZek4q39PeUCQhLcvY+Uc277J7T/PgXuHlCFqJPIcWwC/7LVXWrCckyKwGBNEjn3nI1OzkusPhkPKGJEjJcrJMeYtga1+P967u/wCkXRRTLJ9qbr/xBX3pe7Uvhk/GaCyi3E2ItgoDRfuaqtO7ecuMV8HmNhAbaJtXxsMja/yQ+2sg2Ws1NC6FhIMjva1RldaLm3EsCtmeKJRbJw3jeIJa9Zj1g7qgKAzKwTL2wpqaUnheb+PTCPdKAuZ9BE06P1KYi4KWKQIDAQAB",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_title": "Track this Grubhub order on your keyboard"}
+}

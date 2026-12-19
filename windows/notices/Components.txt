@@ -1,0 +1,34 @@
+GameSense++ is an independent Windows fork of GameSense Essentials
+https://github.com/mtricht/gamesense-essentials
+See LICENSE in the application folder.
+
+The following Java components are packaged separately in app. Their
+version numbers appear in their filenames. See Apache-2.0.txt and each
+library's META-INF directory for license and notice files.
+- Kotlin standard library and reflection, JetBrains annotations
+  https://github.com/JetBrains/kotlin
+  https://github.com/JetBrains/java-annotations
+- Jackson core, annotations, databind and Kotlin module
+  https://github.com/FasterXML/jackson
+- Retrofit, Jackson converter, OkHttp and Okio
+  https://github.com/square/retrofit
+  https://github.com/square/okhttp
+  https://github.com/square/okio
+- Java Native Access and platform library
+  https://github.com/java-native-access/jna
+
+Java COM Bridge (JACOB) 1.18
+See LGPL-2.1.txt and jacob-1.18-sources.jar. The bridge is loaded as
+a separate JAR and native DLL.
+https://github.com/freemansoft/jacob-project
+https://repo.maven.apache.org/maven2/com/hynnet/jacob/1.18/
+
+Java runtime: Eclipse Temurin OpenJDK. See runtime/legal and runtime/release.
+https://github.com/adoptium/temurin17-binaries/releases
+https://github.com/openjdk/jdk17u
+
+NAudio 1.10.0: NAudio-license.txt
+https://github.com/naudio/NAudio
+
+Microsoft WebView2 SDK: voice/LICENSE.txt and voice/NOTICE.txt
+https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50
