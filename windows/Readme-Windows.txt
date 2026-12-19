@@ -1,5 +1,5 @@
-GameSense++ 2.0.1   |   Windows 10 / 11, 64-bit
-=========================================
+GameSense++ 2.1.0   |   After Dark   |   Windows 10 / 11, 64-bit
+================================================================
 A skinnable Spotify mini player with synchronized lyrics, Discord voice
 activity and optional SteelSeries OLED effects. Java is included.
 Based on https://github.com/mtricht/gamesense-essentials
@@ -44,10 +44,35 @@ Display > Advanced contains clock settings and the optional performance
 tracker. Tracking starts off. Closing its window clears the minute of
 CPU and memory history and stops sampling.
 
-TOOLS
------
-Skin Studio    Set colors, a font, borders, speed and speaking rings for
-               a skin. Export or import a .gsppskin file to share a style.
+AFTER DARK   /   CONTROL PANEL > TOOLS
+--------------------------------------
+After Dark     Try album colors, CRT scanlines, phosphor glow, curved
+               glass and bass pulses. Start a song with cover art, check
+               the default audio output and click Apply. Gaming mode
+               pauses CRT and bass effects.
+Desktop        Show transparent lyrics or Discord speaking avatars over
+overlays       a windowed or borderless game. Position the overlays, then
+               lock them for click-through. Return here to unlock them.
+               Exclusive fullscreen can hide overlays. For lyrics, enable
+               synced lyrics. For speakers, connect Discord first.
+Skin Studio    Choose a base, then customize colors, type, borders and
+               speaking rings. Add rain, snow, stardust or fireflies.
+               Artwork accepts PNG or JPEG and crops to 187 x 78. Use
+               a transparent 548 x 219 PNG for trim. Controls stay clear.
+               Source images must fit 12 MB and 24 megapixels, with each
+               side at most 8192 pixels. Apply before switching bases.
+               Export packs the artwork and trim into a .gsppskin file.
+               Import a pack, check its preview, then click Apply.
+Listening      Save current lyric keeps a synced line and song timestamp
+library        under Favorite lyrics. Save now playing PNG creates a
+               1200 x 630 card with the track, artist, art and skin.
+               Review exported pictures and skin packs before sharing.
+               Record listening statistics starts off. Enable it for
+               play counts, time and top artists by day, week, 30 days
+               or all history. Totals and favorites stay in local files
+               under %LOCALAPPDATA%\GameSensePlus\library. Clear history
+               removes totals only. Remove favorite lyrics separately.
+               Tools > Save now-playing card skips straight to PNG export.
 Music settings Adjust lyric timing for the current track by up to 30 s.
                Negative values display earlier. Artist rules override
                genre rules. Use Tag when Spotify omits the genre.
@@ -56,13 +81,6 @@ Spotify queue  Optional read-only queue. Create your own Spotify Web API
                paste its public client ID and connect. The access token
                stays in memory. No client secret is required. This setup
                is unnecessary for playback, lyrics and visualizers.
-Games          Save a profile in Profiles. Under Games and hardware,
-               match it to an executable and enable detection. Matching
-               games activate gaming mode. Exiting restores your setup.
-Hardware       Optional OLED readings include CPU and supported NVIDIA
-               GPU data. For extra temperatures use LibreHardwareMonitor
-               at 127.0.0.1:8085. FPS requires a live single-game
-               PresentMon CSV. Missing readings display as --.
 Updates        Optional daily checks query GitHub Releases. Review the
                notes and approve the download. Setup runs only after
                its size and SHA-256 match GitHub and you approve again.
@@ -72,6 +90,39 @@ Feedback       Opt in to keep the last uncaught error on this computer.
                Nothing is sent automatically.
 
 Project        https://github.com/AyyanDoesGaming/GameSensePlusPlus
+
+GAME PROFILES   /   OPTIONAL
+-----------------------------
+1. Save a setup in Profiles. Open Tools > Game profiles.
+   Browse to the game's EXE, choose a profile or Gaming mode only, and
+   click Add / update. Enable automatic detection and click Apply.
+2. For a quieter session, check Focus mode before adding that rule.
+   Focus hides the player and desktop overlays and keeps music and voice
+   off the OLEDs. The first matching rule wins. Exit all matching games
+   to restore your previous setup. Matching uses executable names locally.
+3. The separate hardware switch shows CPU usage and supported NVIDIA GPU
+   readings. Extra temperatures need a local LibreHardwareMonitor server
+   at 127.0.0.1:8085. FPS needs a live single-game PresentMon CSV.
+   Missing readings display as --.
+
+OLED GAME DATA   /   INSIDE GAME PROFILES
+------------------------------------------
+CS2    Choose Save CS2 config and keep the generated name
+       gamestate_integration_gamesenseplus.cfg. Place it in the game's
+       game\csgo\cfg folder. Enable CS2 match stats, click Apply and
+       restart CS2. Your own kills, deaths and assists appear during play.
+       The file contains a private token. CS2 sends match data to the
+       local listener at 127.0.0.1:47833. Disable the counter to stop
+       listening. Remove the config to stop CS2 sending updates.
+
+Steam  Enable achievement alerts. Enter your 17-digit SteamID64, one to
+       five comma-separated App IDs and a personal Steam Web API key
+       from https://steamcommunity.com/dev/apikey. Never use a publisher
+       key. Your game details must be public. Click Apply. Steam receives
+       these IDs and your key over HTTPS once a minute. The first check
+       establishes a baseline. Later checks show newly earned achievements.
+       Windows protects the stored key for your user account. To remove
+       it, turn off alerts, check Forget stored key and click Apply.
 
 OPTIONAL CONNECTIONS
 --------------------
@@ -86,8 +137,9 @@ for OBS. Authorize in Discord, choose Voice and select a server and channel.
 Keep names and avatars visible and turn off Show Speaking Users Only.
 Paste the Voice widget URL into the player's Discord settings and connect.
 Keep the link private. Green rings show speakers. Display controls the
-OLED and player rows separately. When neither needs Discord the helper
-goes on standby. Enable reconnect in Profiles for automatic resume.
+OLED and player rows separately. When the OLEDs, mini player and desktop
+overlay no longer need Discord, its helper goes on standby. Enable
+reconnect in Profiles for automatic resume.
 Disable keeps the saved link. Disconnect removes it.
 
 Grubhub   In Edge open edge://extensions, enable Developer mode and choose

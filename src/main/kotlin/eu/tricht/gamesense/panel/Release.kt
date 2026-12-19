@@ -14,7 +14,7 @@ import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 internal object Release {
-    const val version="2.0.1"
+    const val version="2.1.0"
     const val repo="AyyanDoesGaming/GameSensePlusPlus"
     const val installer="GameSensePlusPlus-Setup-x64.exe"
     private val busy=AtomicBoolean()

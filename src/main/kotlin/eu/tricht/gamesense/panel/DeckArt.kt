@@ -49,7 +49,8 @@ internal object DeckArt {
         if(!g.hitClip(x,y,187,78))return
         val a=g.create(x,y,187,78) as Graphics2D
         try {
-        val frame=SkinFrames.image(k)
+        val style=SkinStudio.style(k)
+        val frame=style.art?:SkinFrames.image(k)
         if(frame==null){
             a.fade(0,78,k.mid,k.base)
             a.fillRect(0,0,187,78)
@@ -58,6 +59,10 @@ internal object DeckArt {
         a.drawImage(frame,0,0,null)
         if(!animated)return
         val time=SkinStudio.time(k,now)
+        if(style.layer!="Original"){
+            SkinEffects.layer(a,time,style.layer,DeckType.ink(k))
+            return
+        }
         if(k.y<0){Scenes.paint(a,k,time,animated);return}
         if(k.y==0) {
             ExtraArt.paint(a,k,time,animated)
@@ -132,7 +137,7 @@ internal object DeckArt {
                 setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR)
                 scale(398.0/548,159.0/219)
                 drawImage(chrome.plate,0,0,null)
-                drawImage(cover,17,38,coverWidth(k),81,null)
+                drawImage(SkinStudio.style(k).art?:cover,17,38,coverWidth(k),81,null)
                 SkinStudio.border(this,k)
                 drawImage(chrome.thumb,212,128,16,24,null)
                 val accent=DeckType.ink(k)
@@ -216,7 +221,7 @@ internal object DeckArt {
         color=Color(0x080812);fillRoundRect(7,y+1,534,h,9,9)
         val glass=create(10,y+25,528,h-27) as Graphics2D
         try {
-            SkinFrames.image(k)?.let { picture ->
+            (SkinStudio.style(k).art?:SkinFrames.image(k))?.let { picture ->
                 glass.composite=AlphaComposite.SrcOver.derive(.21f)
                 glass.drawImage(picture,0,0,528,h-27,null)
             }

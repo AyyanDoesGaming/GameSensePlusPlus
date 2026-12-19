@@ -22,7 +22,7 @@ class ReleaseTest {
         }
         assertEquals(before,key.get("deck",""))
     }
-    private fun manifest(tag:String="v2.1.0",sha:String="a".repeat(64))="""{"tag_name":"$tag","assets":[{"name":"${Release.installer}","size":1200,"digest":"sha256:$sha","browser_download_url":"https://github.com/${Release.repo}/releases/download/$tag/${Release.installer}"}]}"""
+    private fun manifest(tag:String="v2.2.0",sha:String="a".repeat(64))="""{"tag_name":"$tag","assets":[{"name":"${Release.installer}","size":1200,"digest":"sha256:$sha","browser_download_url":"https://github.com/${Release.repo}/releases/download/$tag/${Release.installer}"}]}"""
     @Test fun acceptsOnlyNewStableSetup(){
         assertNotNull(Release.parse(manifest()))
         assertNull(Release.parse(manifest("v${Release.version}")))

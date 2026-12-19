@@ -30,6 +30,20 @@ internal object Mini {
             w.shape=java.awt.geom.RoundRectangle2D.Double(0.0,0.0,w.width.toDouble(),w.height.toDouble(),22.0,22.0)
     }
     fun open() { holder.value.apply { isVisible=true; toFront() } }
+    fun currentSkin()=if(holder.isInitialized())(holder.value.contentPane as Deck).skin
+        else Skin.entries.find{it.name==preferences.get("deck","")}?:Skin.NIGHT
+    private var suspended=false
+    fun focusChanged(focused:Boolean){
+        if(!holder.isInitialized())return
+        val player=holder.value
+        if(focused && player.isVisible){
+            suspended=true
+            player.isVisible=false
+        }else if(!focused && suspended){
+            suspended=false
+            player.isVisible=true
+        }
+    }
     fun reload() {
         if(holder.isInitialized()) (holder.value.contentPane as Deck).reload()
     }
@@ -56,6 +70,7 @@ internal object Mini {
         internal var playback:(Long)->Sample?=Lyrics::playback
         internal var audioBands:(Long)->FloatArray={OutputMeter.read(it).bars}
         private val blend=TrackBlend()
+        private val fx=AfterDark.Effects()
         private var loaded:Skin?=null
         private var pending:Skin?=null
         private var lastTick=0L
@@ -89,7 +104,7 @@ internal object Mini {
                 lastBody=now
                 val lyricsChanged=view==View.LYRICS && (lastVerse!=Lyrics.verse(now) ||
                     lastStatus!=Lyrics.status || lastKaraoke!=Options.karaoke || lastMatchText!=Options.matchText)
-                if(view==View.COMPACT || loaded!=skin)repaint()
+                if(view==View.COMPACT || loaded!=skin || AfterDark.pulseActive)repaint()
                 else repaint(0,36,width,(if(lyricsChanged)height else 219)-36)
             }
         }
@@ -318,6 +333,12 @@ internal object Mini {
                     menu.add(JMenuItem("Spotify queue").apply { addActionListener {MusicPlus.queue(this@Deck)} })
                     menu.add(JMenuItem("Timing and auto skins").apply { addActionListener {MusicPlus.open(this@Deck)} })
                     menu.add(JMenuItem("Skin Studio").apply { addActionListener {SkinStudio.open(this@Deck)} })
+                    menu.add(JMenuItem("After Dark").apply { addActionListener {AfterDark.open(this@Deck)} })
+                    menu.add(JMenuItem("Desktop overlays").apply { addActionListener {DesktopLayers.open(this@Deck)} })
+                    menu.addSeparator()
+                    menu.add(JMenuItem("Bookmark this lyric").apply { addActionListener {MusicLibrary.bookmark(this@Deck)} })
+                    menu.add(JMenuItem("Save now-playing card…").apply { addActionListener {MusicLibrary.export(this@Deck)} })
+                    menu.add(JMenuItem("Listening library").apply { addActionListener {MusicLibrary.open(this@Deck)} })
                 }
             }
             key("Pin",444,5,49,23){
@@ -423,7 +444,7 @@ internal object Mini {
             }
             if(title!=lastText){oldTitle=lastText;lastText=title;entered=now;first=0}
             val shift=if(Options.transitions && oldTitle.isNotEmpty()) (24*(1-(now-entered)/420.0).coerceIn(0.0,1.0).pow(2)).toInt() else 0
-            fun marquee(x:Int,y:Int,w:Int) {
+            fun Graphics2D.marquee(x:Int,y:Int,w:Int) {
                 val region=clip
                 clipRect(x,y-17,w,22)
                 font=DeckType.text(k,if(view==View.COMPACT)15 else 14,title)
@@ -436,7 +457,7 @@ internal object Mini {
             }
             if(view==View.COMPACT){
                 color=Color(0x070511);fillRoundRect(162,35,375,31,7,7)
-                color=DeckType.ink(k);marquee(171,55,356)
+                color=fx.accent(k,Lyrics.image(track));marquee(171,55,356)
                 fillRect(164,64,(371*pos/duration).toInt(),2)
                 return@with
             }
@@ -454,8 +475,10 @@ internal object Mini {
             blend.paint(art,track,Lyrics.image(track),now,Options.transitions && !Options.gaming)
             art.dispose()
             SkinStudio.border(this,k)
-            val light=DeckType.ink(k)
+            val light=fx.accent(k,Lyrics.image(track))
+            fx.beat(this,now)
             val accent=light.rgb
+            fx.lcd(this){
             color=light
             if(state=="Pause")fillPolygon(intArrayOf(224,224,234),intArrayOf(51,62,56),3)
             else {fillRect(224,51,3,11);fillRect(230,51,3,11)}
@@ -469,6 +492,7 @@ internal object Mini {
                     color=if(j>=6 && k==Skin.TOKYO)Color(k.lcd) else light
                     fillRect(222+9*i+i/2,108-j*3,8,2)
                 }
+            }
             }
             val x=(193*pos/duration).toInt()
             fade(137,6,accent,light.darker().rgb)

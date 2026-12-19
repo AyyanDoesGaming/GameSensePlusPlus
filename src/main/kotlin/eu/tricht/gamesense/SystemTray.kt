@@ -70,6 +70,9 @@ class SystemTray {
                 },
                 Menu("Customize").apply {
                     add(MenuItem("Skin Studio...").apply { addActionListener { eu.tricht.gamesense.panel.SkinStudio.open(null) } })
+                    add(MenuItem("After Dark...").apply { addActionListener { eu.tricht.gamesense.panel.AfterDark.open(null) } })
+                    add(MenuItem("Desktop overlays...").apply { addActionListener { eu.tricht.gamesense.panel.DesktopLayers.open(null) } })
+                    add(MenuItem("Listening library...").apply { addActionListener { eu.tricht.gamesense.panel.MusicLibrary.open(null) } })
                     add(MenuItem("Games and hardware...").apply { addActionListener { eu.tricht.gamesense.panel.GameProfiles.open(null) } })
                     add(MenuItem("Setup wizard...").apply { addActionListener { eu.tricht.gamesense.panel.Welcome.open(null) } })
                     add(MenuItem("Updates...").apply { addActionListener { eu.tricht.gamesense.panel.Release.open(null) } })

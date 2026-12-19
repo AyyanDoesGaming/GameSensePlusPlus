@@ -12,17 +12,18 @@ import javax.swing.*
 import javax.swing.filechooser.FileNameExtensionFilter
 import kotlin.math.sin
 
-/** A portable style references a bundled base. No resources, file paths or executable content. */
+/** The GSPLUS1 descriptor contains the original fields. SkinPack handles optional pixels. */
 internal data class SkinStyle(
     val base:Skin, val accent:Color?=null, val trim:Color?=null,
     val face:String="Original", val frame:String="Original", val speed:Int=100,
-    val halo:String="Pulse"
+    val halo:String="Pulse", val layer:String="Original",
+    val art:BufferedImage?=null,val overlay:BufferedImage?=null
 ) {
     fun encode()=listOf("GSPLUS1",base.name,hex(accent),hex(trim),face,frame,speed,halo).joinToString("|")
     companion object {
         val faces=listOf("Original","Tahoma","Verdana","Consolas","Georgia","Segoe UI","Trebuchet MS","Arial Black")
         val frames=listOf("Original","Neon","Double","Brackets")
-        val halos=listOf("Pulse","Orbit","Classic","Steady")
+        val halos=listOf("Pulse","Orbit","Classic","Steady","Flames","Electricity","Hearts","Glowing wings")
         val speeds=listOf(0,50,100,150)
         fun hex(c:Color?)=if(c==null)"-" else "%06X".format(c.rgb and 0xffffff)
         private fun color(s:String):Color? {
@@ -55,7 +56,7 @@ internal object SkinStudio {
     private val preview=ThreadLocal<SkinStyle>()
     private fun key(k:Skin)="style."+k.name
     fun style(k:Skin)=preview.get()?.takeIf { it.base==k } ?: saved.computeIfAbsent(k) {
-        runCatching { SkinStyle.parse(preferences.get(key(it),"")) }.getOrNull()?.takeIf { s->s.base==it } ?: SkinStyle(it)
+        SkinPack.load(it) ?: runCatching { SkinStyle.parse(preferences.get(key(it),"")) }.getOrNull()?.takeIf { s->s.base==it } ?: SkinStyle(it)
     }
     private fun <T> draft(style:SkinStyle,render:()->T):T {
         preview.set(style)
@@ -67,6 +68,7 @@ internal object SkinStudio {
 
     fun border(g:Graphics2D,k:Skin) {
         val s=style(k)
+        s.overlay?.let {g.drawImage(it,0,0,null)}
         if(s.frame=="Original" && s.trim==null)return
         val p=g.create() as Graphics2D
         try {
@@ -108,6 +110,8 @@ internal object SkinStudio {
             g.color=c
             for(i in 0..2) g.drawArc(x-4,169,40,40,angle+120*i,76)
         }
+        if(h=="Flames" || h=="Electricity" || h=="Hearts" || h=="Glowing wings")
+            SkinEffects.halo(g,x,t,h,c)
         return c
     }
 
@@ -120,6 +124,9 @@ internal object SkinStudio {
         val frame=JComboBox(SkinStyle.frames.toTypedArray())
         val speed=JComboBox(arrayOf("Still","Slow  /  0.5x","Normal  /  1x","Fast  /  1.5x"))
         val halo=JComboBox(SkinStyle.halos.toTypedArray())
+        val layer=JComboBox(SkinPack.layers.toTypedArray())
+        val artButton=JButton()
+        val overlayButton=JButton()
         val accent=JButton()
         val trim=JButton()
         var value=style(selected)
@@ -178,6 +185,9 @@ internal object SkinStudio {
             skin.selectedItem=s.base.title
             face.selectedItem=s.face;frame.selectedItem=s.frame;halo.selectedItem=s.halo
             speed.selectedIndex=SkinStyle.speeds.indexOf(s.speed)
+            layer.selectedItem=s.layer
+            artButton.text=if(s.art==null)"Add artwork…" else "Replace art…"
+            overlayButton.text=if(s.overlay==null)"Add PNG trim…" else "Replace trim…"
             draft(s){
                 swatch(accent,DeckType.ink(s.base))
                 swatch(trim,SkinStudio.trim(s.base))
@@ -201,6 +211,47 @@ internal object SkinStudio {
         addRow("Frame detail",frame)
         addRow("Artwork speed",speed)
         addRow("Discord speaking ring",halo)
+        addRow("Scene animation",layer)
+        layer.addActionListener { if(!syncing)update(value.copy(layer=layer.selectedItem as String)) }
+        fun loadFile(work:()->SkinStyle){
+            val progress=JDialog(SwingUtilities.getWindowAncestor(body),"Skin Studio",Dialog.ModalityType.APPLICATION_MODAL)
+            progress.contentPane=JPanel().apply {add(label("   Reading skin artwork…   "))}
+            progress.defaultCloseOperation=JDialog.DO_NOTHING_ON_CLOSE
+            progress.pack();progress.setLocationRelativeTo(body)
+            val job=object:SwingWorker<SkinStyle,Unit>(){
+                override fun doInBackground()=work()
+                override fun done(){progress.dispose()}
+            }
+            job.execute();progress.isVisible=true
+            runCatching {update(job.get())}.onFailure {
+                JOptionPane.showMessageDialog(body,"Cannot load this file. Choose a .gsppskin pack or a PNG/JPEG under 12 MB and 24 megapixels. Trim requires PNG.")
+            }
+        }
+        fun pictureRow(button:JButton,isTrim:Boolean):JPanel {
+            button.toolTipText=if(isTrim)"548 × 219 PNG. Only the frame edges are shown." else "PNG or JPEG, center cropped to 187 × 78"
+            button.addActionListener {
+                val picker=JFileChooser().apply {
+                    fileFilter=if(isTrim)FileNameExtensionFilter("Trim PNG (548 × 219)","png")
+                    else FileNameExtensionFilter("Artwork (PNG or JPEG)","png","jpg","jpeg")
+                    isAcceptAllFileFilterUsed=false
+                }
+                if(picker.showOpenDialog(body)!=JFileChooser.APPROVE_OPTION)return@addActionListener
+                val source=picker.selectedFile
+                val current=value
+                loadFile{
+                    val image=SkinPack.picture(source,isTrim)
+                    if(isTrim)current.copy(overlay=image)
+                    else current.copy(art=image,layer=if(current.layer=="Original")"Still" else current.layer)
+                }
+            }
+            return JPanel(BorderLayout(3,0)).apply {
+                add(button)
+                add(JButton("Clear").apply{addActionListener {
+                    update(if(isTrim)value.copy(overlay=null) else value.copy(art=null,layer="Original"))
+                }},BorderLayout.EAST)
+            }
+        }
+        editor.add(pictureRow(artButton,false));editor.add(pictureRow(overlayButton,true))
         skin.addActionListener { if(!syncing)update(style(Skin.entries[skin.selectedIndex])) }
         face.addActionListener { if(!syncing)update(value.copy(face=face.selectedItem as String)) }
         frame.addActionListener { if(!syncing)update(value.copy(frame=frame.selectedItem as String)) }
@@ -227,11 +278,10 @@ internal object SkinStudio {
                 val target=picker.selectedFile
                 if(save){
                     val file=if(target.extension.equals("gsppskin",true))target else File(target.path+".gsppskin")
-                    Files.writeString(file.toPath(),value.encode(),StandardOpenOption.CREATE_NEW)
+                    Files.write(file.toPath(),SkinPack.encode(value),StandardOpenOption.CREATE_NEW)
                 } else {
-                    require(target.extension.equals("gsppskin",true) && target.isFile && target.length() in 1L..192L)
-                    val bytes=target.inputStream().use{it.readNBytes(193)}
-                    update(SkinStyle.parse(String(bytes,Charsets.US_ASCII)))
+                    require(target.extension.equals("gsppskin",true))
+                    loadFile {SkinPack.read(target)}
                 }
             }.onFailure{
                 JOptionPane.showMessageDialog(body,if(save)"Choose a new file name in a writable folder." else "Choose a valid GameSense++ .gsppskin file.")
@@ -243,7 +293,7 @@ internal object SkinStudio {
         footer.add(actions)
         footer.add(label(if(!Options.matchText)"Turn on Display > Match text to skin for custom fonts."
             else "Dark text colors brighten for contrast. Gaming mode pauses motion."))
-        footer.add(label("Apply saves this skin. Switching the base discards unapplied edits."))
+        footer.add(label("Export includes artwork and trim. Changing the base drops unsaved edits."))
         body.add(canvas,BorderLayout.NORTH);body.add(editor);body.add(footer,BorderLayout.SOUTH)
         update(value)
         val clock=Timer(100){ if(Options.animated && !Options.gaming && value.speed!=0)canvas.repaint() }
@@ -251,7 +301,11 @@ internal object SkinStudio {
         val choice=try {XPDialog.show(owner,body,"Skin Studio",listOf("Apply","Cancel"))} finally {clock.stop()}
         if(choice!=0)return
         val k=value.base
-        if(value==SkinStyle(k))preferences.remove(key(k)) else preferences.put(key(k),value.encode())
+        try {SkinPack.save(value)} catch(e:Exception){
+            JOptionPane.showMessageDialog(owner,"Could not save to the local GameSensePlus skins folder.")
+            return
+        }
+        preferences.remove(key(k))
         saved[k]=value
         preferences.put("deck",k.name)
         Mini.reload()

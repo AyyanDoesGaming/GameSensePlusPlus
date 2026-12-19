@@ -95,7 +95,7 @@ class EventProducer : TimerTask() {
             return
         }
         if (now < volumeUntil) return
-        val order = Orders.frame()
+        val order = if(eu.tricht.gamesense.panel.GameProfiles.focused) null else Orders.frame()
         val lyric = if (order == null) Lyrics.display() else null
         if (order == null && Visualizer.render(client, now, lyric)) {
             lastLive = null

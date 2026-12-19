@@ -40,7 +40,13 @@ internal object Voice {
     private var watching=false
     private var playerShowsVoice=false
     private var explicitConnect=false
-    private fun needed()=enabled && (oled || (mini && playerShowsVoice))
+    private var overlayActive=false
+    fun setOverlayVisible(value:Boolean){
+        if(value==overlayActive)return
+        overlayActive=value
+        refresh()
+    }
+    private fun needed()=enabled && (oled || overlayActive || (mini && playerShowsVoice))
     private val watchdog=Timer(15000) {
         val time=now()
         if(needed() && preferences.getBoolean("reconnect",true)) {

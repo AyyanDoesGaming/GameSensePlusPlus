@@ -6,6 +6,9 @@ import eu.tricht.gamesense.panel.Preview
 import eu.tricht.gamesense.panel.Designer
 import eu.tricht.gamesense.panel.Mini
 import eu.tricht.gamesense.panel.Options
+import eu.tricht.gamesense.panel.GameData
+import eu.tricht.gamesense.panel.GameProfiles
+import eu.tricht.gamesense.panel.MusicLibrary
 import eu.tricht.gamesense.testLog
 import eu.tricht.gamesense.com.steelseries.ApiClient
 import eu.tricht.gamesense.com.steelseries.model.*
@@ -134,7 +137,7 @@ object Visualizer {
     fun refresh() {
         val audio=(mode!=Mode.OFF && !Designer.active) || rgb || Mini.active
         val lyrics=preferences.getBoolean("lyrics",false)
-        val metadata=mode==Mode.VINYL || mode==Mode.LYRICS || mode==Mode.PULSE || Mini.active || Designer.active
+        val metadata=mode==Mode.VINYL || mode==Mode.LYRICS || mode==Mode.PULSE || Mini.active || Designer.active || MusicLibrary.enabled
         val shared=audio && (lyrics || metadata)
         OutputMeter.enable(audio,shared)
         Lyrics.enable(lyrics,metadata,if(!shared)null else if(Options.gaming)"--gaming" else "--normal")
@@ -211,7 +214,7 @@ object Visualizer {
     }
 
     fun lights(client: ApiClient, now: Long) {
-        if (!rgb || now - OutputMeter.lastSound > 1000) {
+        if (!rgb || GameProfiles.focused || now - OutputMeter.lastSound > 1000) {
             if (lastValue >= 0) {
                 lastValue = -1
                 client.stop(mapOf("game" to LIGHT_GAME)).execute()
@@ -245,11 +248,12 @@ object Visualizer {
         val age = started?.let { now-it }
         val booting = age != null && age in 0..2199
         val custom = Designer.active && !booting
-        val room=if(Voice.oled && !booting) Voice.room(now) else null
+        val game=if(booting)null else GameData.frame(now)
+        val room=if(Voice.oled && !booting && !GameProfiles.focused && game==null) Voice.room(now) else null
         val speaker=room?.speaking()?.also { recentSpeaker=it.key;holdUntil=now+460 }
             ?: room?.people?.firstOrNull { now<holdUntil && it.key==recentSpeaker && !it.muted && !it.deaf }
         val person=speaker ?: room?.takeIf { now<it.until }?.person
-        val hardware=if(!booting && person==null)Hardware.pixels else null
+        val hardware=if(!booting && person==null)game?.pixels ?: Hardware.pixels else null
         if (!booting && !custom && selected == Mode.OFF && person==null && hardware==null) return false
         val song = Lyrics.playback(now)
         if(song!=null && song.track!=previousTrack) {
@@ -303,7 +307,7 @@ object Visualizer {
         }
         lastFrame = now
         lastStill = still
-        val label = when { booting -> "Starting"; person!=null -> "Discord"; hardware!=null -> "Hardware"; custom -> "Custom layout"; actual == Mode.PULSE -> activeArt.label; else -> actual.label }
+        val label = when { booting -> "Starting"; game!=null -> game.label; person!=null -> "Discord"; hardware!=null -> "Hardware"; custom -> "Custom layout"; actual == Mode.PULSE -> activeArt.label; else -> actual.label }
         val sent = Preview(if(transition)"Now playing" else label, pixels = raw)
         lastPreview = sent
         Preview.current = sent

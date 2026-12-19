@@ -10,18 +10,27 @@ import java.util.concurrent.TimeUnit
 import javax.swing.*
 import javax.swing.filechooser.FileNameExtensionFilter
 
-internal data class GameRule(val executable:String,val profile:String){
-    override fun toString()="$executable   /   "+profile.ifBlank{"Gaming mode only"}
+internal data class GameRule(val executable:String,val profile:String,val focus:Boolean=false){
+    override fun toString()="$executable   /   "+profile.ifBlank{"Gaming mode only"}+if(focus)"   /   Focus" else ""
+    fun encode()=executable+"\t"+profile+if(focus)"\tfocus" else ""
+    companion object {
+        fun decode(line:String):GameRule?{
+            val parts=line.split('\t')
+            return if(parts.size<2)null else GameRule(parts[0],parts[1],parts.getOrNull(2)=="focus")
+        }
+    }
 }
 
 internal object GameProfiles {
     private val store by lazy { ProfileStore(preferences) }
     private var worker:ScheduledExecutorService?=null
     private var active:GameRule?=null
+    @Volatile var focused=false
+        private set
 
     @Volatile private var sensorText="Off"
     private fun rules()=preferences.get("gameRules","").lineSequence().mapNotNull{
-        if(it.contains('\t'))GameRule(it.substringBefore('\t'),it.substringAfter('\t')) else null
+        GameRule.decode(it)
     }.toList()
     internal fun choose(rules:List<GameRule>,running:Set<String>)=
         rules.firstOrNull { it.executable.lowercase() in running }
@@ -47,10 +56,16 @@ internal object GameProfiles {
             Settings.toggle("gaming",true)
         }
         active=next
+        if(focused!=(next?.focus==true)){
+            GameData.focus(next?.takeIf { it.focus }?.executable?.dropLast(4))
+            focused=next?.focus==true
+            DesktopLayers.focusChanged()
+        } else if(focused)GameData.focus(next?.executable?.dropLast(4))
     }
 
     // The only sampler runs when explicitly enabled. Process paths never leave the PC.
     fun start(){
+        GameData.start()
         worker?.shutdownNow()
         worker=null
         Hardware.pixels=null
@@ -99,6 +114,7 @@ internal object GameProfiles {
         val list=JList(entries).apply{visibleRowCount=4;selectionMode=ListSelectionModel.SINGLE_SELECTION}
         val detect=JCheckBox("Automatically enable Gaming mode for these games",preferences.getBoolean("gameDetect",false))
         val exeField=JTextField(18)
+        val focus=JCheckBox("Focus mode for this game")
         val profile=JComboBox((listOf("Gaming mode only")+store.names()).toTypedArray())
         val sensors=JCheckBox("Show hardware on both OLEDs until switched off",preferences.getBoolean("hardwareOled",false))
         val lhm=JCheckBox("Read LibreHardwareMonitor at 127.0.0.1:8085 for extra sensors",preferences.getBoolean("lhmLocal",false))
@@ -116,12 +132,13 @@ internal object GameProfiles {
         row(detect)
         row(JLabel("First match wins. Your previous settings return when all games exit."))
         row(JLabel("Game EXE"),exeField,JButton("Browse...").apply{addActionListener{pick("Game executable","exe",exeField)}})
+        row(focus,JLabel("Hide player, overlays and music on the OLEDs"))
         row(profile,JButton("Add / update").apply{addActionListener{
             val exe=File(exeField.text.trim()).name
             if(!exe.endsWith(".exe",true) || exe.length<=4 || exe.length>255 || exe.any{it<' '}){
                 JOptionPane.showMessageDialog(pane,"Enter an executable name such as Terraria.exe.")
             } else {
-                val rule=GameRule(exe,if(profile.selectedIndex==0)"" else profile.selectedItem.toString())
+                val rule=GameRule(exe,if(profile.selectedIndex==0)"" else profile.selectedItem.toString(),focus.isSelected)
                 val index=(0 until entries.size()).firstOrNull{entries[it].executable.equals(exe,true)}
                 if(index==null) entries.addElement(rule) else entries.set(index,rule)
                 list.setSelectedValue(rule,true)
@@ -130,11 +147,13 @@ internal object GameProfiles {
         list.addListSelectionListener{
             list.selectedValue?.let { rule ->
                 exeField.text=rule.executable
+                focus.isSelected=rule.focus
                 profile.selectedIndex=0
                 if(rule.profile.isNotBlank())profile.selectedItem=rule.profile
             }
         }
         pane.add(JScrollPane(list))
+        row(JButton("OLED game data...").apply{addActionListener{GameData.open(pane)}},JLabel("CS2 kill counter and Steam achievements"))
         row(sensors)
         row(JLabel("CPU use and NVIDIA GPU 0. Missing temperatures or FPS show as --."))
         row(lhm)
@@ -150,7 +169,7 @@ internal object GameProfiles {
         }.apply{initialDelay=0;start()}
         try{
             while(XPDialog.show(owner,pane,"Games and hardware",listOf("Apply","Cancel"))==0){
-                val saved=(0 until entries.size()).joinToString("\n"){entries[it].executable+"\t"+entries[it].profile}
+                val saved=(0 until entries.size()).joinToString("\n"){entries[it].encode()}
                 if(saved.length>8000 || detect.isSelected && entries.isEmpty){
                     JOptionPane.showMessageDialog(owner,if(entries.isEmpty)"Add at least one game first." else "Too many entries.")
                     continue

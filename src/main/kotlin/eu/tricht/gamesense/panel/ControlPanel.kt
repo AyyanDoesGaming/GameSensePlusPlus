@@ -222,14 +222,17 @@ internal class ControlPanel : Surface() {
     private fun page() = JPanel(null).apply { background = paper }
     private fun toolsPage()=page().apply {
         section("Player and games",10)
-        fun tool(name:String,desc:String,y:Int,action:()->Unit){
-            place(SkinButton(name,action),17,y,175,32)
-            place(label(desc,12),204,y,389,32)
+        fun tool(name:String,desc:String,index:Int,action:()->Unit){
+            place(SkinButton(name,action).apply{toolTipText=desc},17+index%2*285,43+index/2*38,275,32)
         }
-        tool("Skin Studio","Colors, lettering, borders, motion and sharing",45){ SkinStudio.open(this) }
-        tool("Music settings","Lyric timing and automatic skin changes",83){ MusicPlus.open(this) }
-        tool("Spotify queue","View upcoming tracks",121){ MusicPlus.queue(this) }
-        tool("Games and hardware","Per-game profiles and OLED hardware stats",159){ GameProfiles.open(this) }
+        tool("Skin Studio","Colors, lettering, artwork, borders and motion",0){ SkinStudio.open(this) }
+        tool("After Dark","Album colors, bass glow and CRT",1){ AfterDark.open(this) }
+        tool("Music settings","Lyric timing and automatic skin changes",2){ MusicPlus.open(this) }
+        tool("Spotify queue","View upcoming tracks",3){ MusicPlus.queue(this) }
+        tool("Listening library","Bookmarks, cards and statistics",4){ MusicLibrary.open(this) }
+        tool("Desktop overlays","Transparent lyrics and Discord speakers",5){ DesktopLayers.open(this) }
+        tool("Game profiles","Focus mode, hardware and OLED game data",6){ GameProfiles.open(this) }
+        tool("Save now-playing card","Export a PNG",7){ MusicLibrary.export(this) }
         section("GameSense++   /   "+Release.version,199)
         place(SkinButton("Setup wizard"){ Welcome.open(this) },17,242,170,38)
         place(SkinButton("Updates"){ Release.open(this) },198,242,171,38)

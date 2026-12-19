@@ -80,6 +80,8 @@ fun main(args: Array<String>) {
         SystemTray.setup()
         eu.tricht.gamesense.live.Voice.watch("--voice" in args)
         GameProfiles.start()
+        MusicLibrary.start()
+        DesktopLayers.start()
         if(firstLaunch && (args.isEmpty() || "--panel" in args)) EventQueue.invokeLater { Welcome.open(null) }
         Release.start()
     }
