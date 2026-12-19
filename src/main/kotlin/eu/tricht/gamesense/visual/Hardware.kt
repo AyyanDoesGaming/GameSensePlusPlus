@@ -121,17 +121,21 @@ internal class Hardware(private val csv:String, private val lhm:Boolean) {
                 val at=header.indexOfFirst{it.equals("MsBetweenPresents",true) || it.equals("FrameTime",true)}
                 if(at<0)return null
                 if(f.length()>bytes.size){f.seek(f.length()-bytes.size);f.readFully(bytes)}
-                val app=header.indexOf("Application")
+                val app=header.indexOfFirst { it.equals("Application",true) }
+                val pid=header.indexOfFirst { it.equals("ProcessID",true) }
+                val swap=header.indexOfFirst { it.equals("SwapChainAddress",true) }
                 var process:String?=null
-                val durations=String(bytes,Charsets.UTF_8).lineSequence().drop(1).mapNotNull{
-                    val fields=it.split(',')
-                    if(fields.size!=header.size)return@mapNotNull null
-                    if(app>=0){
-                        check(process==null || fields[app]==process){"Multiple games in log"}
-                        process=fields[app]
-                    }
-                    fields[at].trim().trim('"').toDoubleOrNull()?.takeIf{n->n>0 && n.isFinite()}
-                }.toList().takeLast(120)
+                val durations=ArrayDeque<Double>()
+                for(line in String(bytes,Charsets.UTF_8).lineSequence().drop(1)) {
+                    val fields=line.split(',')
+                    if(fields.size!=header.size)continue
+                    val duration=fields[at].trim().trim('"').toDoubleOrNull()?.takeIf{n->n>0 && n.isFinite()}?:continue
+                    val source=listOfNotNull(fields.getOrNull(app),fields.getOrNull(pid),fields.getOrNull(swap)).joinToString(",")
+                    if(process!=null && process!=source)return null
+                    process=source
+                    if(durations.size==120)durations.removeFirst()
+                    durations.addLast(duration)
+                }
                 return if(durations.isEmpty())null else (1000.0/durations.average()).roundToInt().takeIf{it in 1..9999}
             }
         }

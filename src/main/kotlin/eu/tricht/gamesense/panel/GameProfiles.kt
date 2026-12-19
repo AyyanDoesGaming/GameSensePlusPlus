@@ -38,8 +38,9 @@ internal object GameProfiles {
                 Settings.toggle("gaming",it)
                 Options.applyProfile()
             }
-            store.beginGame()
-            if(next.profile.isNotBlank() && store.names().any{it.equals(next.profile,true)}){
+            val load=next.profile.isNotBlank() && store.names().any{it.equals(next.profile,true)}
+            store.beginGame(load)
+            if(load){
                 store.load(next.profile)
                 Options.applyProfile()
             }
@@ -55,9 +56,12 @@ internal object GameProfiles {
         Hardware.pixels=null
         sensorText="Off"
 
-        change(null,true)
         val list=rules()
         val detect=preferences.getBoolean("gameDetect",false) && list.isNotEmpty()
+        // Keep the current session intact if only hardware settings changed.
+        // On first launch, recover any interrupted session before detecting games.
+        val current=active
+        if(!detect || current==null || current !in list)change(null,true)
 
         val sensors=preferences.getBoolean("hardwareOled",false)
         if(!sensors && !detect)return
@@ -136,9 +140,14 @@ internal object GameProfiles {
         row(lhm)
         row(JLabel("Optional live PresentMon CSV for a single game"))
         row(fps,JButton("Browse...").apply{addActionListener{pick("PresentMon file","csv",fps)}},JButton("Clear").apply{addActionListener{fps.text=""}})
-        val status=JLabel()
+        // Reserve the height before pack(), including when the first timer tick is pending.
+        val status=JLabel("Checking game status…").apply { preferredSize=Dimension(475,22) }
         row(status)
-        val timer=Timer(1000){ status.text=(active?.executable?:"No active game")+"   /   "+sensorText }.apply{initialDelay=0;start()}
+        val timer=Timer(1000){
+            val game=active?.executable?:"No active game"
+            status.text=(if(game.length>22)game.take(19)+"..." else game)+"   /   "+sensorText
+            status.toolTipText=game+"   /   "+sensorText
+        }.apply{initialDelay=0;start()}
         try{
             while(XPDialog.show(owner,pane,"Games and hardware",listOf("Apply","Cancel"))==0){
                 val saved=(0 until entries.size()).joinToString("\n"){entries[it].executable+"\t"+entries[it].profile}

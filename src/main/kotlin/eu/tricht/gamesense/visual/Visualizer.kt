@@ -120,7 +120,8 @@ object Visualizer {
     private var retryLights = 0L
     private var reports = 12
 
-    fun status() = mode.label + " / " + screenStatus + "\nAudio: " + OutputMeter.status + "\nBass RGB: " + lighting
+    fun status() = (if (Hardware.pixels!=null) "Hardware" else mode.label) + " / " + screenStatus +
+        "\nAudio: " + OutputMeter.status + "\nBass RGB: " + lighting
 
     fun start() {
         val path = preferences.get("pulseImage", "")
@@ -306,7 +307,7 @@ object Visualizer {
         val sent = Preview(if(transition)"Now playing" else label, pixels = raw)
         lastPreview = sent
         Preview.current = sent
-        screenStatus = actual.label
+        screenStatus = if(hardware!=null)"Ready" else actual.label
         return true
     }
 }

@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$Package,
-    [string]$Version = '2.0.0'
+    [string]$Version = '2.0.1'
 )
 # Build a per-user MSI from the release folder. Never read the user's live
 # settings, modify the portable copy, or run the resulting installer.

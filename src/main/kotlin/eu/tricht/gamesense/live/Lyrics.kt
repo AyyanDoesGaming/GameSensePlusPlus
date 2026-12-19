@@ -235,7 +235,10 @@ object Lyrics {
         }
         val repeat=RepeatMode.entries.find { it.name==f.getOrNull(7) }
         val shuffle=f.getOrNull(8)?.lowercase()?.toBooleanStrictOrNull()
-        val genres=if(!f.getOrNull(9).isNullOrBlank())field(9).lines().filter{it.isNotBlank()} else emptyList()
+        // Bad optional genre metadata must not terminate playback or trigger a helper restart.
+        val genres=if(!f.getOrNull(9).isNullOrBlank())runCatching{
+            field(9).lines().map(String::trim).filter{it.isNotBlank()}
+        }.getOrDefault(emptyList()) else emptyList()
         return Sample(track, f[4].toLong(), now, f.getOrNull(5) == "paused",repeat,shuffle,genres)
     }
 

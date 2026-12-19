@@ -35,10 +35,11 @@ internal class ProfileStore(private val source: Preferences) {
         }
     }
 
-    fun beginGame() {
+    fun beginGame(restoreDisplay:Boolean=true) {
         val saved=source.node("beforeGame")
         if(saved.getBoolean("pending",false))return
-        copy(source,saved)
+        saved.putBoolean("restoreDisplay",restoreDisplay)
+        if(restoreDisplay)copy(source,saved)
         saved.putBoolean("gaming",source.getBoolean("gaming",false))
         saved.putBoolean("pending",true)
         saved.flush()
@@ -49,7 +50,7 @@ internal class ProfileStore(private val source: Preferences) {
         val saved=source.node("beforeGame")
         if(!saved.getBoolean("pending",false))return null
         val gaming=saved.getBoolean("gaming",false)
-        copy(saved,source)
+        if(saved.getBoolean("restoreDisplay",true))copy(saved,source)
         source.putBoolean("gaming",gaming)
         source.flush()
         saved.removeNode()

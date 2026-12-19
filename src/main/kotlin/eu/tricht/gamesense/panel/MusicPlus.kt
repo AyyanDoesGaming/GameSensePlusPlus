@@ -111,12 +111,29 @@ internal object MusicPlus {
 
 
 /** Read-only queue. Only the public client ID persists. The bearer token stays in memory. */
-private object SpotifyQueue {
+internal object SpotifyQueue {
     private const val callback="http://127.0.0.1:47832/callback"
     @Volatile private var token:String?=null
+    private class Expired : Exception()
+    internal fun callbackCode(method:String,host:String?,uri:URI,state:String):String? {
+        if(method!="GET" || host!="127.0.0.1:47832" || uri.rawPath!="/callback")return null
+        val params=mutableMapOf<String,String>()
+        try {
+            for(pair in uri.rawQuery.orEmpty().split("&")){
+                val name=URLDecoder.decode(pair.substringBefore('='),Charsets.UTF_8)
+                if(name in params)return null
+                params[name]=URLDecoder.decode(pair.substringAfter('=',""),Charsets.UTF_8)
+            }
+        } catch(e:IllegalArgumentException){return null}
+        if(params["state"]!=state)return null
+        if("error" in params)return ""
+        return params["code"]?.takeIf{it.isNotBlank()}
+    }
+    private fun checkActive(){if(Thread.currentThread().isInterrupted)throw InterruptedException()}
     private fun random()=Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(48).also { SecureRandom().nextBytes(it) })
     private fun form(vararg values:Pair<String,String>)=values.joinToString("&"){(k,v)->k+"="+URLEncoder.encode(v,Charsets.UTF_8)}
     private fun request(url:String,body:String?=null,bearer:String?=null):com.fasterxml.jackson.databind.JsonNode {
+        checkActive()
         val c=URI(url).toURL().openConnection() as HttpURLConnection
         try {
             c.instanceFollowRedirects=false;c.connectTimeout=6000;c.readTimeout=9000;c.useCaches=false
@@ -128,7 +145,7 @@ private object SpotifyQueue {
             }
             when(c.responseCode){
                 200 -> return c.inputStream.use { mapper.readTree(it.readNBytes(1024*1024)) }
-                401 -> {token=null;error("Session expired. Connect again.")}
+                401 -> throw Expired()
                 403 -> error("Spotify denied queue access. Check your account and app access.")
                 429 -> error("Spotify rate limit. Please try again later.")
                 204 -> error("Start Spotify playback and refresh.")
@@ -143,35 +160,34 @@ private object SpotifyQueue {
             MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
         val code=CompletableFuture<String>()
         val server=HttpServer.create(InetSocketAddress("127.0.0.1",47832),2)
-        try {
+        val result=try {
             server.createContext("/callback"){exchange->
                 exchange.use {
-                    val args=it.requestURI.rawQuery.orEmpty().split("&").associate{arg->
-                        arg.substringBefore("=") to URLDecoder.decode(arg.substringAfter("=",""),Charsets.UTF_8)
-                    }
-                    val valid=it.requestMethod=="GET" && it.requestURI.path=="/callback" &&
-                        it.requestHeaders.getFirst("Host")=="127.0.0.1:47832" && args["state"]==state
+                    val received=callbackCode(it.requestMethod,it.requestHeaders.getFirst("Host"),it.requestURI,state)
+                    val valid=received!=null
                     val bytes=(if(valid)"Return to GameSense++ to see your connection status." else "Invalid request.").toByteArray()
                     it.responseHeaders.add("Cache-Control","no-store")
+                    it.responseHeaders.add("Referrer-Policy","no-referrer")
                     it.responseHeaders.add("Content-Type","text/plain")
                     it.sendResponseHeaders(if(valid)200 else 400,bytes.size.toLong())
                     it.responseBody.use{out->out.write(bytes)}
-                    if(valid)code.complete(args["code"].orEmpty())
+                    if(received!=null)code.complete(received)
                 }
             }
             server.start()
+            checkActive()
             Desktop.getDesktop().browse(URI("https://accounts.spotify.com/authorize?"+form(
                 "client_id" to client,"redirect_uri" to callback,"response_type" to "code",
                 "state" to state,"code_challenge" to challenge,"code_challenge_method" to "S256",
                 "scope" to "user-read-playback-state")))
-            val result=code.get(120,TimeUnit.SECONDS)
-            check(result.isNotEmpty()){"Spotify authorization declined."}
-            val response=request("https://accounts.spotify.com/api/token",form("grant_type" to "authorization_code",
-                "code" to result,"redirect_uri" to callback,"client_id" to client,"code_verifier" to verifier))
-            val access=response.path("access_token").asText("")
-            check(access.isNotEmpty()){"Missing Spotify session."}
-            return access
+            code.get(120,TimeUnit.SECONDS)
         } finally { server.stop(0) }
+        check(result.isNotEmpty()){"Spotify authorization declined."}
+        val response=request("https://accounts.spotify.com/api/token",form("grant_type" to "authorization_code",
+            "code" to result,"redirect_uri" to callback,"client_id" to client,"code_verifier" to verifier))
+        val access=response.path("access_token").asText("")
+        check(access.isNotEmpty()){"Missing Spotify session."}
+        return access
     }
     fun open(owner:Component){
         val box=JPanel(BorderLayout(5,6))
@@ -182,7 +198,7 @@ private object SpotifyQueue {
         val forget=JButton("Forget")
         val dashboard=JButton("Spotify dashboard")
         val instructions=JTextField(callback).apply{isEditable=false}
-        val status=label("One-time setup requires a Spotify developer app with Web API access.")
+        val status=label("Spotify developer app required. Authorization lasts for this session or until expiry.")
         val titles=JTextArea(10,50).apply{isEditable=false;font=font(13);text="Connect to request upcoming tracks. No client secret is needed."}
         top.add(label("Register this redirect URI on your Spotify app, then paste its public client ID."))
         top.add(JPanel(BorderLayout()).apply{add(instructions);add(dashboard,BorderLayout.EAST)})
@@ -193,34 +209,38 @@ private object SpotifyQueue {
         fun load(login:Boolean){
             val id=client.text.trim()
             if(login && !id.matches(Regex("[a-fA-F0-9]{32}"))){status.text="Enter a valid public Spotify client ID.";return}
-            if(login)token=null
+            val session=if(login)null else token
+            if(login){token=null;titles.text=""}
             status.text=if(login)"Approve read-only playback access in your browser." else "Getting the latest queue…"
-            listOf(connect,refresh,forget,client).forEach{it.isEnabled=false}
+            listOf(connect,refresh,client).forEach{it.isEnabled=false}
+            forget.text="Cancel"
             task=thread(isDaemon=true,name="Spotify queue"){
                 val worker=Thread.currentThread()
                 val result=runCatching {
-                    val access=if(login)authorize(id) else checkNotNull(token)
-                    if(login)EventQueue.invokeLater {
-                        if(worker===task){preferences.put("queueClient",id);token=access}
-                    }
+                    val access=if(login)authorize(id) else checkNotNull(session)
                     val list=request("https://api.spotify.com/v1/me/player/queue",bearer=access).path("queue")
-                    list.take(50).mapIndexed { i,item->
+                    access to list.take(50).mapIndexed { i,item->
                         val by=item.path("artists").joinToString(", "){it.path("name").asText()}
                         "  "+(i+1)+".   "+item.path("name").asText()+if(by.isBlank())"" else "   /   "+by
                     }.joinToString("\n").ifBlank{"The queue is empty."}
                 }
                 EventQueue.invokeLater {
                     if(worker!==task)return@invokeLater
+                    task=null
+                    forget.text="Forget"
+                    if(login)result.onSuccess{(access,_)->preferences.put("queueClient",id);token=access}
+                    if(result.exceptionOrNull() is Expired)token=null
                     listOf(connect,forget,client).forEach{it.isEnabled=true}
                     refresh.isEnabled=token!=null
                     status.text=when(val e=result.exceptionOrNull()){
                         null->"Up next   /   Refresh for changes. Session stays in memory only."
+                        is Expired -> "Session expired. Connect again."
                         is IllegalStateException -> e.message
                         is TimeoutException -> "Authorization timed out. Connect again."
                         is BindException -> "Port 47832 is busy. Close other queue windows and retry."
                         else -> "Cannot reach Spotify. Check your connection and browser."
                     }
-                    titles.text=result.getOrDefault("")
+                    titles.text=result.getOrNull()?.second.orEmpty()
                     titles.caretPosition=0
                 }
             }
@@ -230,6 +250,13 @@ private object SpotifyQueue {
         refresh.isEnabled=token!=null
         refresh.addActionListener{load(false)}
         forget.addActionListener{
+            if(task!=null){
+                task?.interrupt(); task=null
+                client.isEnabled=true;connect.isEnabled=true;refresh.isEnabled=token!=null
+                forget.text="Forget"
+                status.text="Canceled. You can close the Spotify sign-in tab."
+                return@addActionListener
+            }
             token=null;preferences.remove("queueClient");client.text="";titles.text="";refresh.isEnabled=false
             status.text="Session and client ID cleared on this PC."
         }

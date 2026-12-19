@@ -1,4 +1,4 @@
-GameSense++ 2.0.0   |   Windows 10 / 11, 64-bit
+GameSense++ 2.0.1   |   Windows 10 / 11, 64-bit
 =========================================
 A skinnable Spotify mini player with synchronized lyrics, Discord voice
 activity and optional SteelSeries OLED effects. Java is included.

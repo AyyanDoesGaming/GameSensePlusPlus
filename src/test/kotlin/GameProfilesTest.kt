@@ -30,6 +30,11 @@ class GameProfilesTest {
             assertEquals("VAMPIRE",prefs.get("deck",""))
             assertNull(prefs.get("pin",null))
             assertNull(store.restoreGame())
+            store.beginGame(restoreDisplay=false)
+            prefs.putBoolean("gaming",true)
+            prefs.put("deck","TOKYO")
+            assertEquals(false,store.restoreGame())
+            assertEquals("TOKYO",prefs.get("deck",""))
         }finally{prefs.removeNode()}
     }
     @Test fun sensorParsing(){
@@ -40,6 +45,12 @@ class GameProfilesTest {
             log.writeText("Application,MsBetweenPresents\ngame.exe,10\ngame.exe,10\n")
             assertEquals(100,Hardware.frameRate(log,log.lastModified()))
             assertNull(Hardware.frameRate(log,log.lastModified()+6000))
+            log.writeText("Application,ProcessID,SwapChainAddress,FrameTime\ngame.exe,1,A,12\ngame.exe,1,B,16\n")
+            assertNull(Hardware.frameRate(log,log.lastModified()))
+            log.writeText("Application,ProcessID,FrameTime\ngame.exe,1,12\ngame.exe,2,16\n")
+            assertNull(Hardware.frameRate(log,log.lastModified()))
+            log.writeText("Application,FrameTime\ngame.exe,12\nother.exe,16\n")
+            assertNull(Hardware.frameRate(log,log.lastModified()))
         } finally{log.delete()}
     }
     @Test fun telemetryFrame(){

@@ -14,7 +14,7 @@ import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 internal object Release {
-    const val version="2.0.0"
+    const val version="2.0.1"
     const val repo="AyyanDoesGaming/GameSensePlusPlus"
     const val installer="GameSensePlusPlus-Setup-x64.exe"
     private val busy=AtomicBoolean()
@@ -34,11 +34,16 @@ internal object Release {
         val tag=root.path("tag_name").asText()
         if(root.path("draft").asBoolean() || root.path("prerelease").asBoolean() || !newer(tag))return null
         val file=root.path("assets").single{it.path("name").asText()==installer}
-        val asset=Asset(tag,root.path("body").asText().take(2200),file.path("size").asLong(),file.path("digest").asText())
+        val asset=Asset(tag,plainNotes(root.path("body").asText()),file.path("size").asLong(),file.path("digest").asText())
         require(file.path("browser_download_url").asText()==asset.url && asset.size in 1..250000000L &&
             asset.sha.matches(Regex("sha256:[a-fA-F0-9]{64}")))
         return asset
     }
+    // The release page has banner images and download links. Keep the app prompt text-only.
+    internal fun plainNotes(source:String)=source.lineSequence().map { it.trim() }
+        .filterNot { it.startsWith("![") || it.startsWith("[![") || it.startsWith("**[") }
+        .map { it.trimStart('#',' ').replace("**","").replace(Regex("""\[([^\]]+)]\([^)]+\)"""),"$1") }
+        .joinToString("\n").trim().take(2200)
     fun automatic()=preferences.getBoolean("releaseChecks",false)
     fun enable(on:Boolean){ preferences.putBoolean("releaseChecks",on);start() }
     fun start(){
@@ -154,4 +159,3 @@ internal object Release {
         }
     }
 }
-
